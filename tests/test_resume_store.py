@@ -179,3 +179,38 @@ def test_load_deduplicates_failed_items_and_ignores_non_json_prefix_files():
     merged = ResumeStore(client).load(root, "a@x.com")
     assert len(merged.failed_items) == 1
     assert merged.failed_items[0].source_id == "f1"
+
+
+@pytest.mark.parametrize("error", [TimeoutError, ConnectionResetError])
+def test_interrupted_checkpoint_keeps_confirmed_progress(monkeypatch, error):
+    client = FakeDriveClient()
+    root = client.add_folder("root")
+    store = ResumeStore(client)
+    state = store.load(root, "me@example.com")
+    state.dest_root_id = root
+    state.copied_ids = {"old"}
+    state.copied_bytes = 42
+    store.save(state)
+    confirmed = store.own_log_file_id
+    state.copied_ids.add("new")
+    state.copied_bytes += 8
+
+    def offline(*args, **kwargs):
+        raise error("disconnected")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(client, "update_file_content", offline)
+        with pytest.raises(error):
+            store.save(state)
+        assert store.own_log_file_id == confirmed
+        prior = ResumeStore(client).load(root, state.account)
+        assert prior.copied_ids == {"old"}
+        assert prior.copied_bytes == 42
+
+    store.save(state)
+    reopened = ResumeStore(client)
+    restored = reopened.load(root, state.account)
+    assert reopened.own_log_file_id == confirmed
+    assert restored.copied_ids == {"old", "new"}
+    assert restored.copied_bytes == 50
+    assert len(reopened._list_log_files(root)) == 1
