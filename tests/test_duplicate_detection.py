@@ -65,3 +65,9 @@ def test_no_false_match_for_unknown_name():
     items = [dst("a.bin", size=10, md5="abc")]
     idx = DestinationIndex.build(items)
     assert idx.pop_match(src("other.bin", id="s9", size=10, md5="abc"), verify_mode=VerifyMode.CHECKSUM, allow_name_only=False) is None
+
+
+def test_name_size_never_overrides_conflicting_checksums():
+    idx = DestinationIndex.build([dst("a.bin", size=10, md5="old")])
+    assert idx.pop_match(src("a.bin", size=10, md5="new"), verify_mode=VerifyMode.NAME_SIZE, allow_name_only=False) is None
+    assert idx.pop_match(src("a.bin", size=10, md5="old"), verify_mode=VerifyMode.NAME_SIZE, allow_name_only=False) is not None

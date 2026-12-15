@@ -110,7 +110,11 @@ class DestinationIndex:
         else:  # NAME_SIZE: md5 first, then size
             match = next((c for c in cands if same_md5(c)), None)
             if match is None and source.size is not None:
-                match = next((c for c in cands if same_size(c)), None)
+                # A known checksum conflict must never fall back to size alone.
+                match = next(
+                    (c for c in cands if same_size(c) and not (source.md5 and c.md5)),
+                    None,
+                )
 
         if match is None:
             return None

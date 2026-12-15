@@ -279,7 +279,7 @@ Intentionally left out for now (correctness/effort trade-offs); contributions we
 | `permission to add files to the destination` | The preflight check found the destination unwritable — pick a folder you own/can edit. |
 | Many `cannotAccessShortcutTarget` failures | Shortcuts point to files you can't access; see `failed_report.json`. |
 | Re-running re-copies files | Ensure the destination still contains the prior copies (detected via `appProperties`/checksum) and that the resume log wasn't deleted. |
-| `Resume log integrity hash mismatch` | A log was corrupted; the tool refuses it to avoid skipping files. Trash the bad `.gdrive_copy_resume.*.json` and re-run. |
+| `Resume log integrity hash mismatch` | A log was corrupted; the tool refuses it to avoid skipping files. Keep a private backup of the affected `.gdrive_copy_resume.*.json`. Check the destination and restore a known-good log before retrying. Do not share raw logs. |
 | Rate-limit warnings in logs | Normal under load — the pacer + adaptive workers throttle automatically. Lower `--workers` or `--max-tps` if persistent. |
 
 ## License

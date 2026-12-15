@@ -214,3 +214,54 @@ def test_interrupted_checkpoint_keeps_confirmed_progress(monkeypatch, error):
     assert restored.copied_ids == {"old", "new"}
     assert restored.copied_bytes == 50
     assert len(reopened._list_log_files(root)) == 1
+
+
+@pytest.mark.parametrize("change", [
+    {"schema_version": CURRENT_SCHEMA_VERSION + 1},
+    {"copied_file_ids": ["valid", 12]},
+    {"completed_folder_ids": [""]},
+    {"folder_map": {"folder": None}},
+    {"copied_bytes": -1},
+    {"folder_map": []},
+    {"copied_file_ids": ""},
+    {"failed_items": [None]},
+    {"completed_folder_ids": False},
+])
+def test_reject_malformed_or_newer_resume_even_with_valid_hash(change):
+    raw = json.loads(serialize(ResumeState()))
+    raw.update(change)
+    raw["integrity"] = compute_integrity(raw)
+    with pytest.raises(IntegrityError):
+        deserialize(json.dumps(raw))
+
+
+def test_missing_current_digest_rejected_and_legacy_explicit_recovery():
+    raw = json.loads(serialize(ResumeState(copied_ids={"keep"})))
+    del raw["integrity"]
+    with pytest.raises(IntegrityError):
+        deserialize(json.dumps(raw))
+    assert deserialize(json.dumps(raw), verify_integrity=False).copied_ids == {"keep"}
+
+
+def test_reused_store_does_not_overwrite_another_destination():
+    client = FakeDriveClient()
+    a, b = client.add_folder("a"), client.add_folder("b")
+    store = ResumeStore(client)
+    first = store.load(a, "test")
+    first.copied_ids.add("original")
+    store.save(first)
+    second = store.load(b, "test")
+    second.copied_ids.add("other")
+    store.save(second)
+    assert ResumeStore(client).load(a, "test").copied_ids == {"original"}
+    assert ResumeStore(client).load(b, "test").copied_ids == {"other"}
+
+
+def test_foreign_destination_log_cannot_skip_local_files():
+    client = FakeDriveClient()
+    root = client.add_folder("current")
+    raw = serialize(ResumeState(dest_root_id="foreign", copied_ids={"not-here"}))
+    client.create_json_file(".gdrive_copy_resume.other.json", root, raw, app_properties={})
+    with pytest.raises(RuntimeError, match="different destination"):
+        ResumeStore(client).load(root, "test")
+    assert not ResumeStore(client).load(root, "test", ignore_broken=True).copied_ids

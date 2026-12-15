@@ -107,19 +107,34 @@ def deserialize(data: bytes | str, *, verify_integrity: bool = True) -> ResumeSt
     raw = json.loads(data.decode("utf-8") if isinstance(data, (bytes, bytearray)) else data)
     if not isinstance(raw, dict):
         raise IntegrityError("Resume log is not a JSON object.")
+    version = raw.get("schema_version", raw.get("version", 1))
+    if isinstance(version, bool) or not isinstance(version, (str, int)) or not str(version).isdecimal():
+        raise IntegrityError("Invalid resume log schema.")
+    if not 1 <= int(version) <= CURRENT_SCHEMA_VERSION:
+        raise IntegrityError("Unsupported resume log schema.")
     stored_hash = raw.get("integrity")
+    if verify_integrity and int(version) == CURRENT_SCHEMA_VERSION and not stored_hash:
+        raise IntegrityError("Current resume log is missing its integrity hash.")
     if verify_integrity and stored_hash is not None:
         if compute_integrity(raw) != stored_hash:
             raise IntegrityError("Resume log integrity hash mismatch (possibly corrupted).")
     migrated = migrate(raw)
-    raw_copied = migrated.get("copied_file_ids", migrated.get("copied_ids", [])) or []
-    raw_folders = migrated.get("folder_map") or {}
-    raw_completed = migrated.get("completed_folder_ids") or []
-    raw_failed = migrated.get("failed_items") or []
+    raw_copied = migrated.get("copied_file_ids", migrated.get("copied_ids", []))
+    raw_folders = migrated.get("folder_map", {})
+    raw_completed = migrated.get("completed_folder_ids", [])
+    raw_failed = migrated.get("failed_items", [])
     if not isinstance(raw_copied, list) or not isinstance(raw_folders, dict) or not isinstance(raw_completed, list) or not isinstance(raw_failed, list):
         raise IntegrityError("Resume log has malformed field types.")
+    for ids in (raw_copied, raw_completed, raw_folders, raw_folders.values()):
+        if any(not isinstance(item, str) or not item.strip() for item in ids):
+            raise IntegrityError("Invalid file or folder ID in resume log.")
+    size = migrated.get("copied_bytes", 0)
+    if isinstance(size, bool) or not isinstance(size, (int, str)) or not str(size).isdecimal():
+        raise IntegrityError("Invalid copied byte count.")
     copied = set(raw_copied)
-    failed = [FailedItem.from_dict(d) for d in raw_failed if isinstance(d, dict)]
+    if any(not isinstance(item, dict) for item in raw_failed):
+        raise IntegrityError("Invalid failed item in resume log.")
+    failed = [FailedItem.from_dict(d) for d in raw_failed]
     return ResumeState(
         schema_version=CURRENT_SCHEMA_VERSION,
         account=migrated.get("account"),
@@ -166,6 +181,8 @@ class ResumeStore:
         The current account's log is authoritative for scalar fields; every
         log's ``copied_ids`` are unioned to avoid re-copying across accounts.
         """
+        # An instance may be reused after a previous copy to another destination.
+        self.own_log_file_id = None
         self.own_log_name = log_name_for(account)
         merged = ResumeState(account=account, dest_root_id=parent_id)
 
@@ -189,6 +206,8 @@ class ResumeStore:
             try:
                 raw = self.client.get_media(entry["id"])
                 state = deserialize(raw)
+                if state.dest_root_id and state.dest_root_id != parent_id:
+                    raise IntegrityError("Resume log belongs to a different destination.")
             except Exception as exc:
                 if not ignore_broken:
                     raise RuntimeError(
