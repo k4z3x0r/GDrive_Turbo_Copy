@@ -1,20 +1,27 @@
-# ⚡ GDrive_Turbo_Copy
+![GDrive Turbo Copy](.github/brand/banner.png)
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/K4Z3X0R/GDrive_Turbo_Copy/blob/main/GDrive_Turbo_Copy.ipynb)
+# GDrive Turbo Copy
+
+[Hướng dẫn và video](https://k4z3x0r.github.io/#drive) · [Lộ trình](ROADMAP.md) · [Tài liệu](https://k4z3x0r.github.io/#docs)
+
+Sao chép thư mục ngay trên Google Drive. Khi công việc bị gián đoạn, chạy lại với cùng nguồn và đích để tiếp tục và bỏ qua các tệp đã sao chép.
+
+[Xem video minh họa 17 giây](docs/preview.mp4) · [Kết quả đo khi tiếp tục](docs/benchmark.md)
+
+## Chọn cách sử dụng
+
+- **Không muốn cài đặt** · [Mở sổ tay trên Google Colab](https://colab.research.google.com/github/K4Z3X0R/GDrive_Turbo_Copy/blob/main/GDrive_Turbo_Copy.ipynb).
+- **Muốn theo dõi nhiều tác vụ** · [Mở giao diện trên máy](#local-web-ui-cockpit) bằng `gdrive-turbo-copy --web` sau khi cài đặt.
+- **Dùng dòng lệnh** · Thử [lệnh mẫu](#quick-start) với `--dry-run` để xem trước. Kiểm tra kỹ thư mục đích trước khi bỏ tùy chọn này.
+
+> Chỉ sao chép dữ liệu bạn có quyền sử dụng. Quyền chia sẻ, bình luận và lịch sử phiên bản không được sao chép. Hạn mức Google Drive vẫn áp dụng.
+
+**English** · Copy folders directly between Google Drive locations, resume interrupted jobs and verify copied files. [Quick start](#quick-start) · [Limitations](#limitations) · [Security](SECURITY.md)
+
 [![CI](https://github.com/K4Z3X0R/GDrive_Turbo_Copy/actions/workflows/ci.yml/badge.svg)](https://github.com/K4Z3X0R/GDrive_Turbo_Copy/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/K4Z3X0R/GDrive_Turbo_Copy?color=00f0ff)](https://github.com/K4Z3X0R/GDrive_Turbo_Copy/releases)
-![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
 
-> **Sao chép thư mục Google Drive → Google Drive siêu tốc** — server-side (không tốn băng thông), đa luồng, **resume** khi bị ngắt, chống trùng và **xác minh sau khi copy**.
->
-> A fast, **server-side** Google Drive folder-to-folder copier: no download bandwidth, multi-threaded, resumable, idempotent, and verified after every copy.
-
-**⚠️ Legal / pháp lý:** Chỉ sao chép dữ liệu bạn **có quyền hợp pháp** truy cập. Công cụ **không** copy *permissions, comments, revision history*, và **không** có cơ chế vượt quota hay lạm dụng nhiều tài khoản.
-
----
-
-## Table of contents
+<details>
+<summary>Toàn bộ hướng dẫn · Table of contents</summary>
 
 - [Quick start](#quick-start)
 - [Why it's fast and safe](#why-its-fast-and-safe)
@@ -31,6 +38,8 @@
 - [Limitations](#limitations)
 - [Troubleshooting](#troubleshooting)
 - [License](#license)
+
+</details>
 
 ## Quick start
 
